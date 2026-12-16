@@ -15,6 +15,7 @@ import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+import openai
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -81,7 +82,20 @@ def stats():
 
 @app.post("/api/classify")
 def classify(req: ClassifyRequest):
-    return _engine().classify(req.product, top_k=req.top_k)
+    engine = _engine()
+    # Turn model-provider failures into clear JSON errors. An uncaught exception becomes a
+    # bare 500 without CORS headers, which the browser can only report as "Failed to fetch".
+    try:
+        return engine.classify(req.product, top_k=req.top_k)
+    except (openai.AuthenticationError, openai.PermissionDeniedError):
+        raise HTTPException(503, "The AI model is unavailable: the server's OpenAI API key was rejected.")
+    except openai.RateLimitError:
+        raise HTTPException(503, "The AI model is busy or out of quota. Please try again in a minute.")
+    except openai.APIError:
+        raise HTTPException(502, "The AI model returned an error. Please try again.")
+    except Exception as e:  # noqa: BLE001
+        print(f"classify failed: {e!r}")
+        raise HTTPException(500, "Classification failed on the server. Please try again.")
 
 
 @app.get("/api/duty/{hts_code}")

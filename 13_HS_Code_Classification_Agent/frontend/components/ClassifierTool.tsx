@@ -149,7 +149,7 @@ export default function ClassifierTool() {
       {error && (
         <div className="mt-4 flex items-center gap-2 text-sm text-rose-400 border border-rose-500/30 rounded-xl p-3"
           style={{ background: "rgba(239,68,68,.06)" }}>
-          <AlertTriangle className="w-4 h-4" /> {error} — is the backend running on port 8011?
+          <AlertTriangle className="w-4 h-4 shrink-0" /> {error}
         </div>
       )}
 
