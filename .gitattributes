@@ -1,0 +1,6 @@
+# Never line-ending-convert binary assets
+*.pdf binary
+*.png binary
+*.jpg binary
+*.mp4 binary
+*.npy binary
