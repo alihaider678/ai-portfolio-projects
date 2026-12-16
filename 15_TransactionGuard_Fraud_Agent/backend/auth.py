@@ -39,21 +39,37 @@ def verify_token(token: str) -> Optional[dict]:
         return None
 
 
+# Public read-only reviewer account (shown on the /ops login page). It can view the
+# dashboard but cannot submit feedback, so visitors can't rewrite the agent's memory.
+DEMO_USERNAME = os.environ.get("DEMO_USERNAME", "demo")
+DEMO_PASSWORD = os.environ.get("DEMO_PASSWORD", "demo-2026")
+
+
+def is_demo(username: str) -> bool:
+    return username == DEMO_USERNAME
+
+
+async def _ensure_account(conn, username: str, password: str) -> None:
+    exists = await conn.fetchval("select 1 from analysts where username = $1", username)
+    if not exists:
+        await conn.execute(
+            "insert into analysts (id, username, password_hash) values ($1, $2, $3)",
+            str(uuid.uuid4()), username, hash_password(password),
+        )
+
+
 async def bootstrap_analyst(pool) -> None:
-    """Create the single ops analyst account from env vars if none exists yet."""
+    """Create the ops analyst account (from env vars) and the read-only demo account
+    if they don't exist yet."""
     if pool is None:
         return
     username = os.environ.get("ANALYST_USERNAME", "analyst")
     password = os.environ.get("ANALYST_PASSWORD", "")
-    if not password:
-        return
     async with pool.acquire() as conn:
-        exists = await conn.fetchval("select 1 from analysts where username = $1", username)
-        if not exists:
-            await conn.execute(
-                "insert into analysts (id, username, password_hash) values ($1, $2, $3)",
-                str(uuid.uuid4()), username, hash_password(password),
-            )
+        if password:
+            await _ensure_account(conn, username, password)
+        if DEMO_PASSWORD:
+            await _ensure_account(conn, DEMO_USERNAME, DEMO_PASSWORD)
 
 
 async def authenticate(pool, username: str, password: str) -> Optional[dict]:

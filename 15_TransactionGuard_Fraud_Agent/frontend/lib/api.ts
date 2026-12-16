@@ -190,7 +190,9 @@ export async function logout(): Promise<void> {
   await fetch(`${API_BASE}/auth/logout`, { method: "POST", credentials: "include" });
 }
 
-export async function getSession(): Promise<{ username: string } | null> {
+export type Session = { username: string; read_only?: boolean };
+
+export async function getSession(): Promise<Session | null> {
   try {
     const res = await fetch(`${API_BASE}/auth/session`, { credentials: "include", signal: AbortSignal.timeout(5000) });
     return res.ok ? res.json() : null;

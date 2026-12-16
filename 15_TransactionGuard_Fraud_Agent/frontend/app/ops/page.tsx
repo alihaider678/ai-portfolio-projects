@@ -2,15 +2,19 @@
 
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { LogIn, LogOut, ShieldAlert, ThumbsDown, ThumbsUp, Loader2, ChevronDown } from "lucide-react";
+import { LogIn, LogOut, ShieldAlert, ThumbsDown, ThumbsUp, Loader2, ChevronDown, Eye, KeyRound } from "lucide-react";
 import {
-  getSession, login, logout, listInvestigations, submitFeedback, type Investigation,
+  getSession, login, logout, listInvestigations, submitFeedback, type Investigation, type Session,
 } from "@/lib/api";
 import RiskBadge from "@/components/RiskBadge";
 import ReasoningTrail from "@/components/ReasoningTrail";
 
+// Public read-only reviewer account, created by the backend on startup.
+const DEMO_USERNAME = "demo";
+const DEMO_PASSWORD = "demo-2026";
+
 function OpsLogin({ onLoggedIn }: { onLoggedIn: () => void }) {
-  const [username, setUsername] = useState("analyst");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -40,6 +44,21 @@ function OpsLogin({ onLoggedIn }: { onLoggedIn: () => void }) {
           Review escalated cases and confirm or dismiss the agent&apos;s verdicts.
         </p>
 
+        <div className="mt-5 rounded-xl border p-3.5" style={{ borderColor: "var(--accent)", background: "var(--accent-soft)" }}>
+          <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--text-strong)]">
+            <KeyRound className="w-3.5 h-3.5" style={{ color: "var(--accent)" }} /> Demo access for reviewers
+          </div>
+          <p className="text-xs text-[var(--text-muted)] mt-1.5">
+            Username <code className="font-mono font-semibold text-[var(--text-strong)]">{DEMO_USERNAME}</code>
+            {" · "}Password <code className="font-mono font-semibold text-[var(--text-strong)]">{DEMO_PASSWORD}</code>
+          </p>
+          <p className="text-[11px] text-[var(--text-faint)] mt-1">Read-only: view every case and its reasoning trail.</p>
+          <button type="button" onClick={() => { setUsername(DEMO_USERNAME); setPassword(DEMO_PASSWORD); setError(null); }}
+            className="mt-2.5 w-full px-3 py-2 rounded-lg text-xs font-semibold border chip">
+            Fill demo credentials
+          </button>
+        </div>
+
         <label className="block text-xs font-semibold text-[var(--text-muted)] mt-5 mb-1.5">Username</label>
         <input value={username} onChange={(e) => setUsername(e.target.value)}
           className="field w-full px-3 py-2.5 rounded-xl text-sm" />
@@ -59,14 +78,14 @@ function OpsLogin({ onLoggedIn }: { onLoggedIn: () => void }) {
   );
 }
 
-function InvestigationRow({ inv, onFeedback }: { inv: Investigation; onFeedback: (id: string, fb: "confirmed_fraud" | "false_positive") => void }) {
+function InvestigationRow({ inv, readOnly, onFeedback }: { inv: Investigation; readOnly: boolean; onFeedback: (id: string, fb: "confirmed_fraud" | "false_positive") => void }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
 
   async function act(fb: "confirmed_fraud" | "false_positive") {
     setBusy(fb);
-    await submitFeedback(inv.id, fb);
-    onFeedback(inv.id, fb);
+    const ok = await submitFeedback(inv.id, fb);
+    if (ok) onFeedback(inv.id, fb);
     setBusy(null);
   }
 
@@ -87,17 +106,20 @@ function InvestigationRow({ inv, onFeedback }: { inv: Investigation; onFeedback:
           <div className="pt-4">
             <ReasoningTrail trail={inv.reasoning_trail} riskLevel={inv.risk_level} />
           </div>
-          <div className="flex items-center gap-2 mt-2">
-            <button onClick={() => act("confirmed_fraud")} disabled={busy !== null}
+          <div className="flex items-center gap-2 mt-2 flex-wrap">
+            <button onClick={() => act("confirmed_fraud")} disabled={busy !== null || readOnly}
               className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold risk-high disabled:opacity-50">
               {busy === "confirmed_fraud" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ThumbsDown className="w-3.5 h-3.5" />}
               Confirm fraud
             </button>
-            <button onClick={() => act("false_positive")} disabled={busy !== null}
+            <button onClick={() => act("false_positive")} disabled={busy !== null || readOnly}
               className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold risk-low disabled:opacity-50">
               {busy === "false_positive" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ThumbsUp className="w-3.5 h-3.5" />}
               Mark false positive
             </button>
+            {readOnly && (
+              <span className="text-[11px] text-[var(--text-faint)]">Feedback is disabled in demo mode.</span>
+            )}
           </div>
         </div>
       )}
@@ -107,7 +129,7 @@ function InvestigationRow({ inv, onFeedback }: { inv: Investigation; onFeedback:
 
 export default function OpsPage() {
   const [checking, setChecking] = useState(true);
-  const [session, setSession] = useState<{ username: string } | null>(null);
+  const [session, setSession] = useState<Session | null>(null);
   const [investigations, setInvestigations] = useState<Investigation[]>([]);
   const [filter, setFilter] = useState<string>("");
 
@@ -144,6 +166,16 @@ export default function OpsPage() {
       </header>
 
       <main className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
+        {session.read_only && (
+          <div className="card rounded-xl p-3.5 mb-5 flex items-start gap-2.5 text-sm text-[var(--text-muted)]">
+            <Eye className="w-4 h-4 mt-0.5 shrink-0" style={{ color: "var(--accent)" }} />
+            <span>
+              <span className="font-semibold text-[var(--text-strong)]">Read-only demo.</span> Open any case to see the agent&apos;s
+              full reasoning trail. In the real analyst account, Confirm / Mark false positive writes the verdict back
+              into the agent&apos;s episodic memory, so future similar cases are judged with it.
+            </span>
+          </div>
+        )}
         <div className="flex items-center gap-2 mb-5">
           {["", "HIGH", "MEDIUM", "LOW"].map((lvl) => (
             <button key={lvl} onClick={() => setFilter(lvl)}
@@ -158,7 +190,7 @@ export default function OpsPage() {
             <div className="card rounded-2xl p-8 text-center text-sm text-[var(--text-faint)]">No investigations match this filter.</div>
           )}
           {investigations.map((inv) => (
-            <InvestigationRow key={inv.id} inv={inv} onFeedback={handleFeedback} />
+            <InvestigationRow key={inv.id} inv={inv} readOnly={!!session.read_only} onFeedback={handleFeedback} />
           ))}
         </div>
       </main>

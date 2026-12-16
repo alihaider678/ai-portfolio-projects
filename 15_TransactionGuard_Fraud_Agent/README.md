@@ -32,6 +32,7 @@
 
 - **🖥️ Web app:** **[transactionguard-omega.vercel.app](https://transactionguard-omega.vercel.app)**
 - **⚙️ Backend API:** [transactionguard-backend.onrender.com/api/health](https://transactionguard-backend.onrender.com/api/health) — docs at [`/docs`](https://transactionguard-backend.onrender.com/docs)
+- **🔐 Analyst ops dashboard:** [transactionguard-omega.vercel.app/ops](https://transactionguard-omega.vercel.app/ops) — demo login **`demo` / `demo-2026`** (read-only: browse every investigation and its full reasoning trail; the Confirm / False-positive feedback that rewrites the agent's memory is reserved for the real analyst account)
 
 > ⚠️ The backend runs on a free tier that sleeps after ~15 min idle, so the **first** request may take ~30–50 s to wake up. After that it's fast.
 

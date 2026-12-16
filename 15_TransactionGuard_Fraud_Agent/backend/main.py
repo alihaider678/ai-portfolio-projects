@@ -311,11 +311,13 @@ async def logout():
 
 @app.get("/api/auth/session")
 def session(analyst: dict = Depends(_current_analyst)):
-    return {"username": analyst["username"]}
+    return {"username": analyst["username"], "read_only": auth.is_demo(analyst["username"])}
 
 
 @app.post("/api/investigations/{investigation_id}/feedback")
 async def feedback(investigation_id: str, req: FeedbackRequest, analyst: dict = Depends(_current_analyst)):
+    if auth.is_demo(analyst["username"]):
+        raise HTTPException(403, "The demo account is read-only: feedback is disabled.")
     inv = await db.get_investigation(investigation_id)
     if inv is None:
         raise HTTPException(404, "Investigation not found.")
