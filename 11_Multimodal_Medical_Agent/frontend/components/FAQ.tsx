@@ -27,7 +27,7 @@ const faqs = [
   },
   {
     q: "What happens when I upload a PDF — does it get stored anywhere?",
-    a: "The PDF itself is only held in memory during parsing and is not saved to disk. The extracted text, image descriptions, and image bytes are stored in a local ChromaDB vector database (a folder on the server). The ChromaDB data persists across server restarts so you do not need to re-upload documents each time.",
+    a: "The PDF itself is only held in memory during parsing and is not saved to disk. The extracted text, image descriptions, and image bytes are stored in a local ChromaDB vector database (a folder on the server). On the free-tier demo server that folder is wiped whenever the server restarts, so documents may need to be indexed again on a later visit (the PDF Knowledge Base tab has a one-click button for the sample guides). Run locally, the ChromaDB data persists across restarts.",
   },
   {
     q: "Why does it call Project 02's API instead of checking interactions directly?",

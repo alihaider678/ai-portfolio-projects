@@ -196,6 +196,12 @@ export default function KnowledgeQueryTab() {
                 <p className="text-sm font-semibold text-[var(--tx-heading)]">Retrieved Knowledge Chunks</p>
                 <span className="text-xs text-[var(--tx-5)]">{result.results.length} matched</span>
               </div>
+              {result.results.length === 0 && (
+                <div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm text-[var(--tx-3)] mb-4">
+                  The knowledge base is empty. Open the <span className="font-semibold text-[var(--tx-heading)]">PDF Knowledge Base</span> tab
+                  and click <span className="font-semibold text-[var(--tx-heading)]">Load sample documents</span>, or upload your own PDF, then ask again.
+                </div>
+              )}
               <div className="space-y-4">
                 {result.results.map((hit, i) => (
                   <motion.div

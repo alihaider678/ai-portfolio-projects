@@ -2,9 +2,17 @@
 
 import { useState, useRef, useCallback, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Upload, FileText, Brain, CheckCircle2, AlertTriangle, BookOpen, Images, Layers } from "lucide-react";
+import { Upload, FileText, Brain, CheckCircle2, AlertTriangle, BookOpen, Images, Layers, Sparkles } from "lucide-react";
 import { useApiKeys } from "@/context/ApiKeysContext";
 import { ingestPDF, listDocuments } from "@/lib/api";
+
+// Sample guides served from /public/samples. The server's vector store is wiped whenever the
+// free-tier backend restarts, so visitors index them on demand with their own key.
+const SAMPLE_DOCS = [
+  { file: "insulin_injection_procedure.pdf", label: "Insulin injection procedure" },
+  { file: "blood_pressure_measurement.pdf", label: "Blood pressure measurement" },
+  { file: "wound_dressing_change.pdf", label: "Wound dressing change" },
+];
 
 interface IngestResult {
   doc_name: string;
@@ -24,6 +32,28 @@ export default function KnowledgeIngestTab() {
   const [loadingDocs, setLoadingDocs] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const [progress, setProgress] = useState(0);
+  const [sampleStatus, setSampleStatus] = useState<string | null>(null);
+  const [sampleError, setSampleError] = useState("");
+
+  const missingSamples = SAMPLE_DOCS.filter(s => !docs.includes(s.file.replace(".pdf", "")));
+
+  async function loadSamples() {
+    if (!hasOpenAIKey || sampleStatus) return;
+    setSampleError("");
+    try {
+      for (let i = 0; i < missingSamples.length; i++) {
+        const s = missingSamples[i];
+        setSampleStatus(`Indexing ${i + 1} of ${missingSamples.length}: ${s.label}…`);
+        const blob = await (await fetch(`/samples/${s.file}`)).blob();
+        await ingestPDF(new File([blob], s.file, { type: "application/pdf" }), keys.openai_api_key);
+        setDocs(await listDocuments(keys.openai_api_key));
+      }
+    } catch (e: unknown) {
+      setSampleError(e instanceof Error ? e.message : "Could not load the sample documents");
+    } finally {
+      setSampleStatus(null);
+    }
+  }
 
   useEffect(() => {
     if (!hasOpenAIKey) return;
@@ -204,7 +234,7 @@ export default function KnowledgeIngestTab() {
             <div className="flex flex-col items-center justify-center h-48 gap-3 text-center">
               <BookOpen className="w-8 h-8 text-[var(--tx-6)]" />
               <p className="text-[var(--tx-5)] text-sm">No documents ingested yet</p>
-              <p className="text-[var(--tx-6)] text-xs">Upload a PDF to populate the knowledge base</p>
+              <p className="text-[var(--tx-6)] text-xs">Load the sample guides below, or upload your own PDF</p>
             </div>
           ) : (
             <div className="space-y-2">
@@ -227,8 +257,25 @@ export default function KnowledgeIngestTab() {
             </div>
           )}
         </div>
+        {hasOpenAIKey && !loadingDocs && missingSamples.length > 0 && (
+          <div className="mt-3 rounded-2xl border border-violet-500/20 bg-violet-500/5 p-4">
+            <p className="text-sm font-semibold text-[var(--tx-heading)] flex items-center gap-1.5">
+              <Sparkles className="w-4 h-4 text-violet-400" /> Try it with sample guides
+            </p>
+            <p className="text-xs text-[var(--tx-4)] mt-1">
+              {SAMPLE_DOCS.map(s => s.label.toLowerCase()).join(", ")}. Indexing uses your OpenAI key
+              (GPT-4o Vision describes each diagram) and takes about a minute.
+            </p>
+            <button onClick={loadSamples} disabled={sampleStatus !== null || phase === "ingesting"}
+              className="mt-3 px-4 py-2 rounded-xl bg-violet-500 hover:bg-violet-400 disabled:opacity-60 text-white text-sm font-semibold transition-all flex items-center gap-2">
+              {sampleStatus && <span className="w-3.5 h-3.5 rounded-full border-2 border-white/40 border-t-white animate-spin" />}
+              {sampleStatus ?? `Load ${missingSamples.length === SAMPLE_DOCS.length ? "sample documents" : `${missingSamples.length} remaining sample${missingSamples.length > 1 ? "s" : ""}`}`}
+            </button>
+            {sampleError && <p className="text-xs text-rose-400 mt-2">{sampleError}</p>}
+          </div>
+        )}
         <p className="text-xs text-[var(--tx-5)] mt-3">
-          3 sample documents are pre-loaded: insulin injection procedure, blood pressure measurement, wound dressing change.
+          The demo server resets its knowledge base when it restarts, so documents may need to be indexed again on a later visit.
         </p>
       </div>
     </div>
